@@ -48,9 +48,9 @@ end
 """
     𝛁f₂(I::CartesianIndex,f)
 
-Compute ``∥𝛁f∥₂`` at center of cell `I` with central differences.
+Compute ``∥𝛁f∥₂`` at center of cell `I` with Youngs' (1982) stencil.
 Summing it over `inside(f)` estimates the interface area.
 """
 𝛁f₂(I,f::AbstractArray{T,D}) where {T,D} = √fsum(D) do i
-    ((f[I+δ(i,I)]-f[I-δ(i,I)])/2)^2
+    ((YoungSum(f,I+δ(i,I),i)-YoungSum(f,I-δ(i,I),i))/(2*4^(D-1)))^2
 end

@@ -346,11 +346,11 @@ end
     ω3[2,2,2,3]=1; ω3[3,2,2,3]=2; ω3[2,3,2,3]=3; ω3[3,3,2,3]=4
     @test EnsI(I3,ω3) ≈ 11.25
 
-    # 𝛁f₂ is the norm of the central-difference gradient
-    f = zeros(4,4); f[3,2] = 0.6; f[2,3] = 0.8
-    @test 𝛁f₂(I,f) ≈ 0.5 # √(0.3²+0.4²)
+    # 𝛁f₂ is the norm of Youngs' gradient: (1,2,1) weights across, normalised by 2⋅4ᴰ⁻¹
+    f = zeros(4,4); f[3,2] = 0.5; f[3,3] = 0.2; f[2,3] = 0.7
+    @test 𝛁f₂(I,f) ≈ 0.25 # √((2⋅0.5+0.2)²+(2⋅0.7+0.2)²)/8
     f3 = zeros(4,4,4); f3[3,2,2] = 0.2; f3[2,3,2] = 0.4; f3[2,2,3] = 0.4
-    @test 𝛁f₂(I3,f3) ≈ 0.3 # √(0.1²+0.2²+0.2²)
+    @test 𝛁f₂(I3,f3) ≈ 0.075 # 4√(0.2²+0.4²+0.4²)/32
 
     # summed over the domain, 𝛁f₂ estimates the interface area
     function intfArea(N,sdf)
@@ -360,6 +360,6 @@ end
     end
     @test intfArea((32,32),x->x[2]-16.3) ≈ 32
     @test intfArea((16,16,16),x->x[3]-7.6) ≈ 256
-    @test intfArea((32,32),x->√sum(abs2,x.-16)-8) ≈ 2π*8 rtol=0.02
-    @test intfArea((16,16,16),x->√sum(abs2,x.-8)-4) ≈ 4π*4^2 rtol=0.025
+    @test intfArea((32,32),x->√sum(abs2,x.-16)-8) ≈ 2π*8 rtol=0.005
+    @test intfArea((32,32,32),x->√sum(abs2,x.-16)-8) ≈ 4π*8^2 rtol=0.005
 end
