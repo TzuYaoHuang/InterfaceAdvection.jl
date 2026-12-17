@@ -5,6 +5,7 @@ import LinearAlgebra: ⋅, rmul!, axpy!
 @fastmath upwind(u,c,d) = c
 @fastmath minmod(u,c,d) = median((3c-u)/2,c,(c+d)/2)
 @fastmath Koren(u,c,d) = median((7c+d-2u)/6,c,median(2c-u,c,d))
+@fastmath monotonizedCentral(u,c,d) = median((4c+d-u)/4,c,median(2c-u,c,d))
 @fastmath function vanAlbada1(u,c,d)
     α,β = c-u,d-c
     return c+max(α*β,0)*ifelse(α==β && α==0, 0, (α+β)/(α^2+β^2))/2

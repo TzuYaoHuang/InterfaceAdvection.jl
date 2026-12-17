@@ -20,9 +20,8 @@ end
     sumN = zero(T)
     sumN2 = zero(T) 
     for i∈1:D
-        xyzpδ = SVector{D,T}([xcen[j]+ifelse(j==i,Δx,T(0)) for j∈1:D]) 
-        xyzmδ = SVector{D,T}([xcen[j]-ifelse(j==i,Δx,T(0)) for j∈1:D]) 
-        Δd = InterfaceSDF(xyzpδ) - InterfaceSDF(xyzmδ)
+        δx = SVector{D,T}(ntuple(j->ifelse(j==i,Δx,T(0)),D)) # GPU-safe: no Vector comprehension
+        Δd = InterfaceSDF(xcen+δx) - InterfaceSDF(xcen-δx)
         n̂[I,i] = Δd
         sumN += Δd
         sumN2 += Δd^2

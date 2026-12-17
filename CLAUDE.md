@@ -29,6 +29,11 @@ boundary conditions and Poisson solvers, and replaces only the momentum step.
   which also forces `julia = "1.11"`). Don't rely on unreleased WaterLily features: define them locally, or
   raise the compat bound once WaterLily registers a release containing them. As of 1.9.1, `face` boundary
   loops, the GPU `perdot` fix and 2D `ω(I,u)` are still master-only.
+- The compat is **capped at 1.12** (`"1.9.1 - 1.12"`): WaterLily 1.13 moved `Δt` out of `Flow` into a `Clock`
+  on the `Simulation` and `mom_step!` now takes `(t, Δt)`, which this package (`flow.Δt`) has not been ported to.
+- WaterLily 1.12 allows KernelAbstractions 0.10, where the `CPU` backend *is* PoCL (OpenCL): multithreaded CPU
+  kernels are compiled like GPU kernels, so the kernel rules below apply on CPU too (e.g. no `Vector`
+  comprehensions inside `@loop`).
 - Many imports are **non-exported WaterLily internals**, so a WaterLily refactor can break this package. When
   WaterLily is bumped, check these first:
   - `src/InterfaceAdvection.jl`: `@loop, div, inside, ∂, inside_u, CI, CIj, slice, size_u, NoBody, check_fn, sim_step!, sim_info, load!`
@@ -47,7 +52,7 @@ Where things live in `../WaterLily.jl`:
   `getproperty`/`setproperty!` fall through to `sim` for anything other than `sim`/`intf`, so `sim.flow`,
   `sim.pois`, `sim.L`, `sim.U` and `sim.body` all work.
 - The constructor forwards all WaterLily `Simulation` kwargs (`Δt, ν, g, U, u0, perdir, exitBC, …`), passes
-  `λ=Koren` (this package's limiter, stored on `flow.λ`), builds `cVOF`, then caps the initial `Δt` by `MPCFL`.
+  `λ=monotonizedCentral` (this package's limiter, stored on `flow.λ`), builds `cVOF`, then caps the initial `Δt` by `MPCFL`.
 - `sim_step!(::TwoPhaseSimulation; …)` is overloaded to call `MPFMomStep!(flow, pois, intf, body)` instead of
   `mom_step!`. WaterLily's generic `sim_step!(sim, t_end; max_steps, verbose, udf, kwargs...)` drives it.
 
@@ -113,7 +118,7 @@ sim.intf.f                                  # volume fraction, including ghost c
 |---|---|
 | `InterfaceAdvection.jl` | module, imports, exports, `TwoPhaseSimulation`, `sim_step!`/`sim_info` overloads, extension loading |
 | `cVOF.jl` | `cVOF` struct: interface fields, CMOM buffers, physical parameters |
-| `flow.jl` | **core step `MPFMomStep!`**; momentum limiters (`upwind, minmod, Koren, vanAlbada1, Sweby, superbee, TVDcen, TVDdown`); SynDRoM flux `ϕq`/`ϕu*`; coupled advection `advectfq!` → `advectVOFρuu!` → `advectρuu1D!`; viscous stress `visc!`; `updateU!`; `updateL!` (Poisson coefficients 1/ρ); `MPCFL`; projection `myproject!`/`inproject!`/`psolver!` |
+| `flow.jl` | **core step `MPFMomStep!`**; momentum limiters (`upwind, minmod, Koren, monotonizedCentral, vanAlbada1, Sweby, superbee, TVDcen, TVDdown`); SynDRoM flux `ϕq`/`ϕu*`; coupled advection `advectfq!` → `advectVOFρuu!` → `advectρuu1D!`; viscous stress `visc!`; `updateU!`; `updateL!` (Poisson coefficients 1/ρ); `MPCFL`; projection `myproject!`/`inproject!`/`psolver!` |
 | `advection.jl` | VOF-only advection (`advect!`, `advectVOF!`, `advectVOF1d!`); geometric donor-acceptor flux `getVOFFlux!` (also accumulates the mass flux `ρuf`); `reportFillError` |
 | `PLIC.jl` | Scardovelli & Zaleski (2000) volume↔intercept: `getIntercept`, `getVolumeFraction`, `f2α`, `α2f`, cubic root `proot` |
 | `normalEstimation.jl` | `reconstructInterface!`; normal schemes `getInterfaceNormal_{WH (default), WY, Column, MYC, Y, CD, PCD, SLIC, XYLIC}!` (only WH, WY, MYC, Y, PCD are exported) |
@@ -142,7 +147,7 @@ so files must be written with those attribute names rather than WaterLily's defa
 - `μ==0` and `η==0` are stored as `nothing`, which switches off the viscous or surface-tension term through
   dispatch on `::Nothing`.
 - Momentum limiters `λ(u,c,d)` (upstream, centre, downstream) are redefined in `flow.jl`. The comment there says
-  WaterLily's versions break TVD-conservation. The default is `Koren`.
+  WaterLily's versions break TVD-conservation. The default is `monotonizedCentral`.
 - Unicode/Greek names are standard and meaningful (`λρ, λμ, η, ν, ρu, ρuf, n̂, α, fᶠ, c̄, δt, Δt`); keep them.
   Non-trivial functions carry docstrings; keep that too.
 - Leave these names as they are even though they look wrong: `redistaning` (sic; exported and used
