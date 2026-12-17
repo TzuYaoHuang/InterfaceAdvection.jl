@@ -33,7 +33,7 @@ include("metrics.jl")
     TwoPhaseSimulation(dims::NTuple{N}, u_BC, L::Number;
                         λμ=1e-2, λρ=1e-3, η=0,
                         InterfaceSDF::Function=(x) -> -5-x[1],
-                        λ=Koren, normalScheme=getInterfaceNormal_WH!,
+                        λ=monotonizedCentral, normalScheme=getInterfaceNormal_WH!,
                         T=Float32, mem=Array, kwargs...)
 
 Constructor for a two-phase flow simulation based on WaterLily.jl.
@@ -47,8 +47,8 @@ all of `WaterLily.Simulation`'s keyword arguments (e.g. `Δt`, `ν`, `g`, `U`, `
 - `InterfaceSDF`: signed distance function for the interface, where the dark
   fluid occupies the region of negative distance, e.g. `sdf(x) = 5-x[1]`
 - `λ`: momentum-flux interpolation scheme `λ(u,c,d)` (upstream, central, downstream)
-  used by `MPFMomStep!`'s mass-momentum consistent advection, e.g. `Koren` (default),
-  `monotonizedCentral`, `minmod`, `vanAlbada1`, `superbee`, `upwind`, or `quick`.
+  used by `MPFMomStep!`'s mass-momentum consistent advection, e.g. `monotonizedCentral` (default),
+  `Koren`, `minmod`, `vanAlbada1`, `superbee`, `upwind`, or `quick`.
   Forwarded to `WaterLily.Simulation` and stored on `sim.flow.λ`, same as `WaterLily`'s own
   convective scheme keyword. See `flow.jl`.
 - `normalScheme`: interface-normal reconstruction scheme `normalScheme(f,n̂,I)` used by

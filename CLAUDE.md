@@ -52,7 +52,7 @@ Where things live in `../WaterLily.jl`:
   `getproperty`/`setproperty!` fall through to `sim` for anything other than `sim`/`intf`, so `sim.flow`,
   `sim.pois`, `sim.L`, `sim.U` and `sim.body` all work.
 - The constructor forwards all WaterLily `Simulation` kwargs (`Δt, ν, g, U, u0, perdir, exitBC, …`), passes
-  `λ=Koren` (this package's limiter, stored on `flow.λ`), builds `cVOF`, then caps the initial `Δt` by `MPCFL`.
+  `λ=monotonizedCentral` (this package's limiter, stored on `flow.λ`), builds `cVOF`, then caps the initial `Δt` by `MPCFL`.
 - `sim_step!(::TwoPhaseSimulation; …)` is overloaded to call `MPFMomStep!(flow, pois, intf, body)` instead of
   `mom_step!`. WaterLily's generic `sim_step!(sim, t_end; max_steps, verbose, udf, kwargs...)` drives it.
 
@@ -147,7 +147,7 @@ so files must be written with those attribute names rather than WaterLily's defa
 - `μ==0` and `η==0` are stored as `nothing`, which switches off the viscous or surface-tension term through
   dispatch on `::Nothing`.
 - Momentum limiters `λ(u,c,d)` (upstream, centre, downstream) are redefined in `flow.jl`. The comment there says
-  WaterLily's versions break TVD-conservation. The default is `Koren`.
+  WaterLily's versions break TVD-conservation. The default is `monotonizedCentral`.
 - Unicode/Greek names are standard and meaningful (`λρ, λμ, η, ν, ρu, ρuf, n̂, α, fᶠ, c̄, δt, Δt`); keep them.
   Non-trivial functions carry docstrings; keep that too.
 - Leave these names as they are even though they look wrong: `redistaning` (sic; exported and used
