@@ -191,6 +191,18 @@ end
 end
 
 @testset "flow.jl" begin
+    # Monotonized central limiter against its textbook form: face = c + φ(r)(d-c)/2 with
+    # r = (c-u)/(d-c) and φ(r) = max(0, min(2r, (1+r)/2, 2)); the correction vanishes when d == c.
+    φMC(r) = max(0, min(2r, (1+r)/2, 2))
+    mc(u,c,d) = d==c ? c : c + φMC((c-u)/(d-c))*(d-c)/2
+    vals = -1:0.25:1
+    @test all(isapprox(monotonizedCentral(u,c,d), mc(u,c,d); atol=1e-12) for u∈vals, c∈vals, d∈vals)
+    @test monotonizedCentral(0,1,2) == 1.5   # linear data: central face value
+    @test monotonizedCentral(0,1,0) == 1     # local extremum: first-order upwind
+    @test monotonizedCentral(0,1,10) == 2    # steep downstream: capped at 2c-u
+    @test monotonizedCentral(0,1,1.2) == 1.2 # steep upstream: capped at d
+    @test monotonizedCentral(0f0,1f0,2f0) isa Float32
+
     for mem ∈ arrays
         # With zero velocity and no forcing (viscosity/gravity/surface tension all off by
         # default), MPFMomStep! has nothing to advect: u and f must be exactly unchanged.
@@ -203,16 +215,18 @@ end
 
         # Under a genuinely divergence-free, rotational flow (TGV), the conservative VOF
         # scheme should keep the dark-fluid volume constant to a tight tolerance.
-        sim = TGVDropletSim(16; mem)
-        # initialize the flow field
-        sim_step!(sim)
-        V0 = sum(@view sim.intf.f[inside(sim.intf.f)])
-        for _ in 1:3
+        for λ ∈ (Koren, monotonizedCentral)
+            sim = TGVDropletSim(16; mem, λ)
+            # initialize the flow field
             sim_step!(sim)
+            V0 = sum(@view sim.intf.f[inside(sim.intf.f)])
+            for _ in 1:3
+                sim_step!(sim)
+            end
+            @test all(isfinite, sim.flow.u)
+            @test all(isfinite, sim.intf.f)
+            @test sum(@view sim.intf.f[inside(sim.intf.f)]) ≈ V0 rtol=1e-4
         end
-        @test all(isfinite, sim.flow.u)
-        @test all(isfinite, sim.intf.f)
-        @test sum(@view sim.intf.f[inside(sim.intf.f)]) ≈ V0 rtol=1e-4
     end
 end
 

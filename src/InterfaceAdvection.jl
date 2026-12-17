@@ -25,7 +25,7 @@ include("surfaceTension.jl")
 export surfTen!,getCurvature,getPopinetHeight
 
 include("flow.jl")
-export MPFMomStep!, upwind, minmod, Koren, vanAlbada1, Sweby, superbee
+export MPFMomStep!, upwind, minmod, Koren, monotonizedCentral, vanAlbada1, Sweby, superbee
 
 include("metrics.jl")
 
@@ -48,7 +48,7 @@ all of `WaterLily.Simulation`'s keyword arguments (e.g. `Δt`, `ν`, `g`, `U`, `
   fluid occupies the region of negative distance, e.g. `sdf(x) = 5-x[1]`
 - `λ`: momentum-flux interpolation scheme `λ(u,c,d)` (upstream, central, downstream)
   used by `MPFMomStep!`'s mass-momentum consistent advection, e.g. `Koren` (default),
-  `minmod`, `vanAlbada1`, `superbee`, `upwind`, or `quick`.
+  `monotonizedCentral`, `minmod`, `vanAlbada1`, `superbee`, `upwind`, or `quick`.
   Forwarded to `WaterLily.Simulation` and stored on `sim.flow.λ`, same as `WaterLily`'s own
   convective scheme keyword. See `flow.jl`.
 - `normalScheme`: interface-normal reconstruction scheme `normalScheme(f,n̂,I)` used by
@@ -67,7 +67,7 @@ mutable struct TwoPhaseSimulation <: AbstractSimulation
     function TwoPhaseSimulation(dims::NTuple{N}, u_BC, L::Number;
                         T=Float32, mem=Array,
                         λμ=1e-2, λρ=1e-3, η=nothing, InterfaceSDF=nothing,
-                        λ=Koren, normalScheme=getInterfaceNormal_WH!,
+                        λ=monotonizedCentral, normalScheme=getInterfaceNormal_WH!,
                         kwargs...) where N
 
         # generate base simulation
