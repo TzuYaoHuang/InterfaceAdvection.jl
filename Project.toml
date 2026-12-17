@@ -26,7 +26,7 @@ IntfAdvReadVTKExt = "ReadVTK"
 
 [compat]
 EllipsisNotation = "1.8.0"
-WaterLily = "1.9.1"
+WaterLily = "1.9.1 - 1.12"
 julia = "1.11"
 
 [extras]

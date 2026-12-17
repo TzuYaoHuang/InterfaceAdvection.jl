@@ -29,6 +29,11 @@ boundary conditions and Poisson solvers, and replaces only the momentum step.
   which also forces `julia = "1.11"`). Don't rely on unreleased WaterLily features: define them locally, or
   raise the compat bound once WaterLily registers a release containing them. As of 1.9.1, `face` boundary
   loops, the GPU `perdot` fix and 2D `ω(I,u)` are still master-only.
+- The compat is **capped at 1.12** (`"1.9.1 - 1.12"`): WaterLily 1.13 moved `Δt` out of `Flow` into a `Clock`
+  on the `Simulation` and `mom_step!` now takes `(t, Δt)`, which this package (`flow.Δt`) has not been ported to.
+- WaterLily 1.12 allows KernelAbstractions 0.10, where the `CPU` backend *is* PoCL (OpenCL): multithreaded CPU
+  kernels are compiled like GPU kernels, so the kernel rules below apply on CPU too (e.g. no `Vector`
+  comprehensions inside `@loop`).
 - Many imports are **non-exported WaterLily internals**, so a WaterLily refactor can break this package. When
   WaterLily is bumped, check these first:
   - `src/InterfaceAdvection.jl`: `@loop, div, inside, ∂, inside_u, CI, CIj, slice, size_u, NoBody, check_fn, sim_step!, sim_info, load!`
