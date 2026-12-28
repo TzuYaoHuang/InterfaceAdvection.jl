@@ -22,13 +22,13 @@ Unregistered package, ~1.4k lines in `src/`.
 This package is not standalone: it reuses WaterLily's `Flow`/`Simulation` structs, `@loop` kernel macro,
 boundary conditions and Poisson solvers, and replaces only the momentum step.
 
-- **Local dev** uses the sibling checkout `../WaterLily.jl` through an *uncommitted* `[sources]` entry in
-  `Project.toml`. When you need to know how a WaterLily function behaves, read that checkout, not your memory
-  of WaterLily: its internals change between versions.
-- **CI** has no `[sources]` entry and resolves WaterLily from the General registry (`compat WaterLily = "1.9.1"`,
-  which also forces `julia = "1.11"`). Don't rely on unreleased WaterLily features: define them locally, or
-  raise the compat bound once WaterLily registers a release containing them. As of 1.9.1, `face` boundary
-  loops, the GPU `perdot` fix and 2D `ω(I,u)` are still master-only.
+- **Local dev and CI** both resolve WaterLily from the General registry; there is no `[sources]` entry. If
+  `Manifest.toml` (gitignored) holds a version outside the compat, run `Pkg.update()`: `Pkg.resolve()` errors.
+- When you need to know how a WaterLily function behaves, read its source, not your memory of WaterLily: its
+  internals change between versions. The sibling checkout `../WaterLily.jl` follows upstream `main`, which is
+  newer than this package supports, so read it at a tag: `git -C ../WaterLily.jl show v1.12.0:src/Flow.jl`.
+- Don't rely on features newer than the lower compat bound (1.9.1): define them locally, or raise the bound.
+  `face` boundary loops, the GPU `perdot` fix and 2D `ω(I,u)` need 1.9.2.
 - The compat is **capped at 1.12** (`"1.9.1 - 1.12"`): WaterLily 1.13 moved `Δt` out of `Flow` into a `Clock`
   on the `Simulation` and `mom_step!` now takes `(t, Δt)`, which this package (`flow.Δt`) has not been ported to.
 - WaterLily 1.12 allows KernelAbstractions 0.10, where the `CPU` backend *is* PoCL (OpenCL): multithreaded CPU
@@ -41,7 +41,7 @@ boundary conditions and Poisson solvers, and replaces only the momentum step.
   - `src/VOFutil.jl`: `kern₀`; `src/metrics.jl`: `fSV, fsum, shiftDir`
   - also used via exports: `δ, loc, BC!, @inside, Flow, Poisson, MultiLevelPoisson, solver!, L₂, AbstractSimulation, Simulation`
 
-Where things live in `../WaterLily.jl`:
+Where things live in WaterLily (as of v1.12.0):
 - `src/core.jl`: `@loop`, `@inside`, `inside`, `inside_u`, `slice`/`face`, `δ`, `CI`, `CIj`, `loc`, `BC!`, `perBC!`, `exitBC!`, backend preference
 - `src/Flow.jl`: `Flow` struct (`u, u⁰, f, p, σ, V, μ₀, μ₁, uBC, Δt, ν, g, exitBC, perdir, λ`), `mom_step!` (the single-phase step this package replaces), `CFL`, `flux_out`, `udf!`, `accelerate!`
 - `src/Poisson.jl`, `src/MultiLevelPoisson.jl`: `Poisson`/`MultiLevelPoisson`, `solver!`, `update!`, `residual!`
@@ -86,6 +86,7 @@ julia --project -e 'using Pkg; Pkg.instantiate()'
 julia --project -t auto -e 'include("test/runtests.jl")'
 
 # Allocation suite: needs backend "SIMD" (edit LocalPreferences.toml) and 1 thread; Pkg.test supplies BenchmarkTools
+# (and ReadVTK/WriteVTK, without which the main suite skips the VTK restart tests)
 JULIA_NUM_THREADS=1 julia --project -e 'using Pkg; Pkg.test()'
 ```
 
@@ -131,6 +132,7 @@ sim.intf.f                                  # volume fraction, including ghost c
 `ext/`: `IntfAdvCUDAExt` and `IntfAdvAMDGPUExt` only add `_scalar_op` for device arrays. `IntfAdvReadVTKExt` adds
 `load!(::TwoPhaseSimulation, Val(:pvd); fname)` for restarts. It reads point data named `"u"`, `"p"` and `"f"`,
 so files must be written with those attribute names rather than WaterLily's defaults (`"Velocity"`/`"Pressure"`).
+`examples/` holds only gitignored local output.
 
 ## Conventions and data layout
 
@@ -176,7 +178,8 @@ Inside `advectVOFρuu!` the splitting is first-order Lie–Trotter, and the dire
   CMOM property, so never compute the momentum mass flux any other way.
 
 Pressure: the default `MultiLevelPoisson` uses WaterLily's `solver!(tol=1e-4, itmx=200)`. A plain `Poisson`
-uses the local PCG `psolver!`.
+uses the local PCG `psolver!(tol=50eps(T), itmx=2000)`. Override either with
+`sim_step!(sim, …; poisson_kwargs=(;tol,itmx))`.
 
 `udf` is called as `udf(flow, u, t; fc, kwargs...)`, or as `udf(flow, t; …)` if that 3-arg method doesn't
 exist. It must write an **acceleration** (velocity forcing) into `flow.f`. `fc` is the volume fraction at that
@@ -210,16 +213,6 @@ between steps. Before using `n̂`/`α` for post-processing, rerun `reconstructIn
 - The `cVOF` constructor `println`s `μ` and `λρ` every time it runs. That output is expected.
 - If `uBC` is all zeros you must pass `U`. Otherwise WaterLily sets `U=0`, so `sim_time` never advances and
   `sim_step!(sim, t_end)` never returns.
-
-## Downstream consumer: `../PhDTest`
-
-The sibling research sandbox `../PhDTest` has its own CLAUDE.md, and its case builders are in `allCases.jl`. It
-uses this package through a path source and imports many internals: `getρ`, `u2ρu!`, `ρu2u!`, `updateU!`,
-`updateL!`, `myproject!`, `inproject!`, `psolver!`, `MPCFL`, `BCf!`, `BCv!`, `reconstructInterface!`,
-`getInterfaceNormal_*`, `advectVOF1d!`, `advectρuu1D!`, `getCurvature`, and others. Its driver scripts also
-redefine `InterfaceAdvection.inproject!` to change Poisson tolerances. Renaming internals or changing their
-signatures can break it, so call that out when you do. Example cases (dam break, rising bubble, TGV, capillary
-wave, …) live there. `examples/` in this repo holds only gitignored local output.
 
 ## CI
 
