@@ -176,7 +176,8 @@ Inside `advectVOFρuu!` the splitting is first-order Lie–Trotter, and the dire
   CMOM property, so never compute the momentum mass flux any other way.
 
 Pressure: the default `MultiLevelPoisson` uses WaterLily's `solver!(tol=1e-4, itmx=200)`. A plain `Poisson`
-uses the local PCG `psolver!`.
+uses the local PCG `psolver!(tol=50eps(T), itmx=2000)`. Override either with
+`sim_step!(sim, …; poisson_kwargs=(;tol,itmx))`.
 
 `udf` is called as `udf(flow, u, t; fc, kwargs...)`, or as `udf(flow, t; …)` if that 3-arg method doesn't
 exist. It must write an **acceleration** (velocity forcing) into `flow.f`. `fc` is the volume fraction at that

@@ -58,7 +58,7 @@ function ϕq(j,i,Ii,fOld::AbstractArray{T,Dv},ρuf,u,uu,cc,dd,δt,λρ,λ) where
 end
 
 
-@fastmath function MPFMomStep!(a::Flow{D,T}, b::AbstractPoisson, c::cVOF, d::AbstractBody;δt = last(a.Δt), udf=nothing, kwargs...) where {D,T}
+@fastmath function MPFMomStep!(a::Flow{D,T}, b::AbstractPoisson, c::cVOF, d::AbstractBody;δt = last(a.Δt), udf=nothing, poisson_kwargs=(;), kwargs...) where {D,T}
     copyto!(a.u⁰, a.u); copyto!(c.f⁰, c.f)
     t₁ = sum(a.Δt); t₀ = t₁-δt; tₘ = t₁-δt/2
     # TODO: check if BC doable for ρu
@@ -79,7 +79,7 @@ end
     BC!(a.u,a.uBC,a.exitBC,a.perdir)
     updateL!(a.μ₀,c.f⁰,c.λρ;perdir=a.perdir); 
     update!(b)
-    myproject!(a,b,dtCoeff); BC!(a.u,a.uBC,a.exitBC,a.perdir)
+    myproject!(a,b,dtCoeff;poisson_kwargs...); BC!(a.u,a.uBC,a.exitBC,a.perdir)
 
     # copyto!(c.f, c.f⁰)
     # copyto!(a.u, a.u⁰)
@@ -102,7 +102,7 @@ end
     BC!(a.u,a.uBC,a.exitBC,a.perdir)
     updateL!(a.μ₀,c.f,c.λρ;perdir=a.perdir); 
     update!(b)
-    myproject!(a,b); BC!(a.u,a.uBC,a.exitBC,a.perdir)
+    myproject!(a,b;poisson_kwargs...); BC!(a.u,a.uBC,a.exitBC,a.perdir)
 
     push!(a.Δt,min(MPCFL(a,c),1.2δt))
 end
@@ -328,23 +328,23 @@ function psolver!(p::Poisson{T};log=false,tol=50eps(T),itmx=6e3) where T
     perBC!(p.x,p.perdir)
 end
 
-function myproject!(a::Flow{n,T},b::AbstractPoisson,w=1) where {n,T}
+function myproject!(a::Flow{n,T},b::AbstractPoisson,w=1;kwargs...) where {n,T}
     dt = T(w)*last(a.Δt)
-    inproject!(a,b,dt)
+    inproject!(a,b,dt;kwargs...)
     for i ∈ 1:n  # apply solution and unscale to recover pressure
         @loop a.u[I,i] -= b.L[I,i]*∂(i,I,b.x) over I ∈ inside(b.x)
     end
     rmul!(b.x, inv(dt))
 end
 
-@inline function inproject!(a::Flow{n,T},b::Poisson,dt) where {n,T}
+@inline function inproject!(a::Flow{n,T},b::Poisson,dt;tol=50eps(T),itmx=2000) where {n,T}
     fill!(b.z,0); fill!(b.ϵ,0); fill!(b.r, 0)
     @inside b.z[I] = div(I,a.u); rmul!(b.x, dt) # set source term & solution IC
-    psolver!(b;tol=50eps(T),itmx=2000)
+    psolver!(b;tol,itmx)
 end
 
-@inline function inproject!(a::Flow{n,T},b::MultiLevelPoisson,dt) where {n,T}
+@inline function inproject!(a::Flow{n,T},b::MultiLevelPoisson,dt;tol=1e-4,itmx=200) where {n,T}
     # fill!(b.z,0); fill!(b.ϵ,0); fill!(b.r, 0)
     @inside b.z[I] = div(I,a.u); rmul!(b.x, dt) # set source term & solution IC
-    solver!(b;tol=1e-4,itmx=200)
+    solver!(b;tol,itmx)
 end

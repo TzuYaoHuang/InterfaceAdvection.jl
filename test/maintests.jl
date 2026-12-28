@@ -227,6 +227,22 @@ end
             @test all(isfinite, sim.intf.f)
             @test sum(@view sim.intf.f[inside(sim.intf.f)]) ≈ V0 rtol=1e-4
         end
+
+        # `poisson_kwargs` must reach the pressure solver, and not leak into the udf
+        sim = TGVDropletSim(16; mem, U=1)
+        sim_step!(sim, 0.05; udf=(flow,u,t;fc)->nothing)
+        @test sim_time(sim) ≥ 0.05
+        @test any(>(1), sim.pois.n)
+        sim = TGVDropletSim(16; mem, U=1)
+        sim_step!(sim, 0.05; poisson_kwargs=(;itmx=1))
+        @test all(==(1), sim.pois.n)
+        # same for the PCG solver of a plain `Poisson`: without iterations the pressure stays zero
+        for (itmx,solved) ∈ ((0,false),(2000,true))
+            sim = TGVDropletSim(16; mem)
+            pois = Poisson(sim.flow.p, sim.flow.μ₀, sim.flow.σ; perdir=(1,2))
+            MPFMomStep!(sim.flow, pois, sim.intf, sim.body; poisson_kwargs=(;itmx))
+            @test any(!iszero, sim.flow.p) == solved
+        end
     end
 end
 
