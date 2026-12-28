@@ -3,7 +3,7 @@ module IntfAdvReadVTKExt
 using ReadVTK
 
 using WaterLily
-import InterfaceAdvection: TwoPhaseSimulation, load!
+import InterfaceAdvection: TwoPhaseSimulation, load!, MPCFL
 
 """
     components_last(a::Array)
@@ -38,7 +38,7 @@ function load!(a::TwoPhaseSimulation, ::Val{:pvd}; kwargs...)
     copyto!(a.flow.u, squeeze(components_last(Array(get_data_reshaped(point_data["u"])))));
     # reset time to work with the new time step
     a.flow.Δt[end] = PVDFile(fname).timesteps[end]*a.L/a.U
-    push!(a.flow.Δt,WaterLily.CFL(a.flow))
+    push!(a.flow.Δt,MPCFL(a.flow,a.intf))
     # return a writer if needed
     k = length(PVDFile(fname).timesteps)
     vtkWriter(split(fname,".pvd")[1],PVDFile(fname).directories[1],

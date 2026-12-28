@@ -86,6 +86,7 @@ julia --project -e 'using Pkg; Pkg.instantiate()'
 julia --project -t auto -e 'include("test/runtests.jl")'
 
 # Allocation suite: needs backend "SIMD" (edit LocalPreferences.toml) and 1 thread; Pkg.test supplies BenchmarkTools
+# (and ReadVTK/WriteVTK, without which the main suite skips the VTK restart tests)
 JULIA_NUM_THREADS=1 julia --project -e 'using Pkg; Pkg.test()'
 ```
 

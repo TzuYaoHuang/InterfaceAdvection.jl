@@ -393,3 +393,27 @@ end
     @test intfArea((32,32),x->√sum(abs2,x.-16)-8) ≈ 2π*8 rtol=0.005
     @test intfArea((32,32,32),x->√sum(abs2,x.-16)-8) ≈ 4π*8^2 rtol=0.005
 end
+
+# ReadVTK/WriteVTK come with `Pkg.test`, but not with the bare package environment
+if all(!isnothing∘Base.find_package, ("ReadVTK","WriteVTK"))
+    using ReadVTK, WriteVTK
+    @testset "IntfAdvReadVTKExt.jl" begin
+        attrib = Dict("u"=>a->Array(a.flow.u), "p"=>a->Array(a.flow.p), "f"=>a->Array(a.intf.f))
+        for mem ∈ arrays
+            sim = TGVDropletSim(16; mem, U=1)
+            for _ in 1:5 sim_step!(sim) end
+            restart = TGVDropletSim(16; mem, U=1)
+            cd(mktempdir()) do
+                writer = vtkWriter("TGV"; attrib); save!(writer, sim); close(writer)
+                close(load!(restart, Val(:pvd); fname="TGV.pvd", attrib))
+            end
+            @test restart.flow.u ≈ sim.flow.u
+            @test restart.intf.f ≈ sim.intf.f
+            @test sim_time(restart) ≈ sim_time(sim) atol=1e-4 # the pvd file stores the time with 4 digits
+            # the next step must respect the two-phase limits, as in the original run
+            @test last(restart.flow.Δt) ≈ last(sim.flow.Δt)
+        end
+    end
+else
+    @info "Skipping the VTK restart tests: ReadVTK/WriteVTK not available, use Pkg.test"
+end
